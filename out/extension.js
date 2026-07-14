@@ -1,0 +1,252 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+// The module 'vscode' contains the VS Code extensibility API
+// Import the module and reference it with the alias vscode in your code below
+const vscode = require("vscode");
+const path = require('path');
+const pythonTerminalName = 'Python REPL';
+const isString = (obj) => typeof obj === 'string';
+const delay = (ms) => new Promise(res => setTimeout(res, ms));
+let pythonTerminal = null;
+let currentFilename = "";
+let isrunning = false;
+/**
+ * @param {import("vscode").TextEditor} editor
+ */
+function processRegEx(editor, runAllAbove = false) {
+    const config = vscode.workspace.getConfiguration('pythonREPL.cell');
+    const regex = config.get("blockSymbol", "#.*%%.*");
+    const docText = editor.document.getText();
+    const docEnd = editor.document.positionAt(docText.length);
+    const lineEnd = new vscode.Position(docEnd.line, 0);
+    const lineEndOffset = editor.document.offsetAt(lineEnd);
+    // position of cursor is "start" of selection
+    let offsetCursor = editor.document.offsetAt(editor.selection.start);
+    let selectStartOffset = offsetCursor;
+    let selectEndOffset = offsetCursor;
+    let flags = config.get("regexFlags", "") + "g";
+    let lineAdjust = 0;
+    if (runAllAbove) {
+        selectStartOffset = 0;
+        selectEndOffset = offsetCursor;
+    }
+    // case for cursor at the beginning block symbol. In this case, if not at the last line of the script,
+    // cell below the cursor is executed
+    else {
+        // find start offset
+        let regexObj = new RegExp(regex, flags);
+        let result;
+        selectStartOffset = 0;
+        regexObj.lastIndex = 0;
+        while ((result = regexObj.exec(docText)) !== null) {
+            if (result.index >= offsetCursor || result.index >= lineEndOffset) {
+                break;
+            }
+            selectStartOffset = regexObj.lastIndex;
+        }
+        // find end offset
+        selectEndOffset = editor.document.offsetAt(editor.selection.end);
+        regexObj = new RegExp(regex, flags);
+        regexObj.lastIndex = selectEndOffset;
+        selectEndOffset = docText.length;
+        while ((result = regexObj.exec(docText)) !== null) {
+            if (result.index >= offsetCursor) {
+                selectEndOffset = result.index;
+                lineAdjust = 1; // adjust the line by 1 to get rid of regex comment line
+                break;
+            }
+        }
+    }
+    if (!runAllAbove && ((offsetCursor === selectEndOffset && offsetCursor < lineEndOffset) || selectStartOffset === selectEndOffset)) {
+        let regexObj = new RegExp(regex, flags);
+        let result;
+        selectStartOffset = offsetCursor;
+        selectEndOffset = docText.length;
+        regexObj.lastIndex = selectStartOffset;
+        while ((result = regexObj.exec(docText)) !== null) {
+            if (result.index >= offsetCursor + 1) {
+                selectEndOffset = result.index;
+                lineAdjust = 1; // adjust the line by 1 to get rid of regex comment line
+                break;
+            }
+        }
+    }
+    let selectStart = editor.document.positionAt(selectStartOffset).line;
+    let selectEnd = editor.document.positionAt(selectEndOffset).line - lineAdjust;
+    return [selectStart, selectEnd];
+}
+function getPythonTerminal() {
+    return vscode.window.terminals.find(
+        terminal => terminal.name === pythonTerminalName
+    );
+}
+async function createPythonTerminal() {
+    pythonTerminal = getPythonTerminal();
+    if (pythonTerminal) {
+        // terminal already exists
+        pythonTerminal.show(true);
+    } else {
+        // create python terminal if it doesn't exist
+        const editor = vscode.window.activeTextEditor;
+        const dirPath = path.dirname(editor.document.uri.fsPath);
+        const config = vscode.workspace.getConfiguration('pythonREPL');
+        const pythonCommand = config.get("pythonRunCommand", "");
+        const terminalOptions = {
+            name: pythonTerminalName,
+            cwd: dirPath,
+            hideFromUser: true
+        };
+        pythonTerminal = vscode.window.createTerminal(terminalOptions);    
+        pythonTerminal.show(true);
+        pythonTerminal.sendText(pythonCommand);
+        await delay(1750);
+    }
+}
+async function saveFileBeforeSend(editor) {
+    const config = vscode.workspace.getConfiguration('pythonREPL');
+    if (editor.document.isDirty && config.get("saveFileBeforeSend")) {
+        await editor.document.save();
+    }
+}
+async function prepareForExecution(editor) {
+    if (editor) {
+        await createPythonTerminal();      
+        await saveFileBeforeSend(editor);
+    }
+}
+function removePythonTerminal() {
+    pythonTerminal = null;
+    currentFilename = "";
+}
+
+/**
+ * @param {vscode.ExtensionContext} context
+ */
+function activate(context) {
+    vscode.window.onDidCloseTerminal(function (event) {
+        if (event.name === pythonTerminalName) {
+            removePythonTerminal();
+            // pythonTerminal.show(true);
+        }
+    });
+    function activatePython() {
+        createPythonTerminal().then(() => {
+            vscode.window.showInformationMessage("Python REPL activated.");
+        });
+    }
+    ;
+    async function sendFileContents() {
+        const editor = vscode.window.activeTextEditor;
+        if (editor) {
+            await prepareForExecution(editor);
+            const config = vscode.workspace.getConfiguration('pythonREPL');
+            const filename = editor.document.fileName;
+            const command = `exec("".join(open(r"${filename}").readlines()))`;
+            pythonTerminal.sendText(command, true);
+        }
+    }
+    ;
+    async function sendCell() {
+        const editor = vscode.window.activeTextEditor;
+        const filename = editor.document.fileName;
+        if (editor) {
+            await prepareForExecution(editor);
+            let [sL, eL] = processRegEx(editor);
+            const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+            // `from itertools import islice; exec("".join(islice(open(r"${filename}"), ${sL}, ${eL + 1})))`;
+            // pythonTerminal.sendText(`open(r"${filename}").readlines()[${sL}:${eL+1}]`, true);
+            pythonTerminal.sendText(command, true);
+        }
+    }
+    ;
+    async function sendSelected() {
+        const editor = vscode.window.activeTextEditor;
+        if (editor) {
+            await prepareForExecution(editor);
+            const selection = editor.selection;
+            const hasSelection = !selection.isEmpty;
+            const isMultiLine = selection.start.line !== selection.end.line;
+            if (hasSelection) {
+                // execute the the selection lines rather than the selection itself
+                // this avoids indentation error
+                if (isMultiLine) {
+                    const filename = editor.document.fileName;
+                    const sL = selection.start.line;
+                    const eL = selection.end.line;
+                    const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+                    pythonTerminal.sendText(command, true);
+                } else {
+                    const selectedText = editor.document.getText(editor.selection);
+                    pythonTerminal.sendText(selectedText, true);                
+                }
+            }
+        }
+    }
+    ;
+    async function sendCellAndMove() {
+        const editor = vscode.window.activeTextEditor;
+        const filename = editor.document.fileName;
+        if (editor) {
+            await prepareForExecution(editor);
+            const docText = editor.document.getText();
+            const [sL, eL] = processRegEx(editor);
+            const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+            pythonTerminal.sendText(command, true);
+            // move to next cell only if current cell is not the last cell
+            let lineEnd = editor.document.positionAt(docText.length).line;
+            if (eL < lineEnd - 2) {
+                const range = editor.document.lineAt(eL + 2).range;
+                editor.selections = [new vscode.Selection(range.start, range.start)];
+                editor.revealRange(range);
+            }
+        }
+    }
+    ;
+    async function sendAllAbove() {
+        const editor = vscode.window.activeTextEditor;
+        const filename = editor.document.fileName;
+        if (editor) {
+            await prepareForExecution(editor);
+            const [sL, eL] = processRegEx(editor, true);
+            const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL}]))`;
+            pythonTerminal.sendText(command, true);
+        }
+    }
+    ;
+    async function runPythonFile() {
+        const editor = vscode.window.activeTextEditor;
+        const filename = editor.document.fileName;
+        const dirPath = path.dirname(editor.document.uri.fsPath);
+        if (editor) {
+            await saveFileBeforeSend(editor);
+            let newTerminal = vscode.window.terminals.find(terminal => terminal.name === "Python");
+            if (newTerminal) {
+                newTerminal.show(true);
+                newTerminal.sendText(`cd "${dirPath}"`, true);
+                newTerminal.sendText(`python "${filename}"`, true);
+            } else {
+                const terminalOptions = {
+                    name: "Python",
+                    cwd: dirPath,
+                    hideFromUser: true
+                };
+                newTerminal = vscode.window.createTerminal(terminalOptions);    
+                newTerminal.show(true);
+                newTerminal.sendText(`python "${filename}"`, true);                
+            }
+        }
+    }
+    ;
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.activatePython', activatePython));
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.runPythonFile', runPythonFile));
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendCell', sendCell));
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendCellAndMove', sendCellAndMove));
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendAllAbove', sendAllAbove));
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendSelected', sendSelected));
+    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendFileContents', sendFileContents));
+}
+exports.activate = activate;
+function deactivate() {
+}
+exports.deactivate = deactivate;
+//# sourceMappingURL=extension.js.map
