@@ -1,6 +1,4 @@
-# Python REPL
-
-Forked version of [python-repl](https://github.com/Astrapios/vscode_python_repl) for daily and personal use
+A forked version of [python-repl](https://github.com/Astrapios/vscode_python_repl) for daily and personal use
 
 Inspired by 
     - [python-repl](https://github.com/Astrapios/vscode_python_repl)
