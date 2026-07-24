@@ -24,10 +24,6 @@
                 "icon": "$(play)"
 			},        
 			{
-				"command": "pythonREPL.sendFileContents",
-				"title": "Python REPL: Send File Contents"
-			},
-			{
 				"command": "pythonREPL.sendSelected",
 				"title": "Python REPL: Send Selected Text"
 			},
