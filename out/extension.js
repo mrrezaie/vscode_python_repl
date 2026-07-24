@@ -98,8 +98,8 @@ async function createPythonTerminal() {
         };
         pythonTerminal = vscode.window.createTerminal(terminalOptions);    
         pythonTerminal.show(true);
-        pythonTerminal.sendText(pythonCommand);
-        await delay(1750);
+        pythonTerminal.sendText(pythonCommand, true);
+        await delay(1000);
     }
 }
 async function saveFileBeforeSend(editor) {
@@ -135,24 +135,16 @@ function activate(context) {
         });
     }
     ;
-    async function sendFileContents() {
-        const editor = vscode.window.activeTextEditor;
-        if (editor) {
-            await prepareForExecution(editor);
-            const config = vscode.workspace.getConfiguration('pythonREPL');
-            const filename = editor.document.fileName;
-            const command = `exec("".join(open(r"${filename}").readlines()))`;
-            pythonTerminal.sendText(command, true);
-        }
-    }
-    ;
     async function sendCell() {
         const editor = vscode.window.activeTextEditor;
         const filename = editor.document.fileName;
         if (editor) {
             await prepareForExecution(editor);
             let [sL, eL] = processRegEx(editor);
-            const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+            // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+            // const command = `exec(compile("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}", "exec"))`;
+            const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
+           
             // `from itertools import islice; exec("".join(islice(open(r"${filename}"), ${sL}, ${eL + 1})))`;
             // pythonTerminal.sendText(`open(r"${filename}").readlines()[${sL}:${eL+1}]`, true);
             pythonTerminal.sendText(command, true);
@@ -173,7 +165,9 @@ function activate(context) {
                     const filename = editor.document.fileName;
                     const sL = selection.start.line;
                     const eL = selection.end.line;
-                    const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+                    // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+                    // const command = `exec(compile("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}", "exec"))`;
+                    const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
                     pythonTerminal.sendText(command, true);
                 } else {
                     const selectedText = editor.document.getText(editor.selection);
@@ -190,7 +184,10 @@ function activate(context) {
             await prepareForExecution(editor);
             const docText = editor.document.getText();
             const [sL, eL] = processRegEx(editor);
-            const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+            // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
+            // const command = `exec(compile("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}", "exec"))`;
+            const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
+            
             pythonTerminal.sendText(command, true);
             // move to next cell only if current cell is not the last cell
             let lineEnd = editor.document.positionAt(docText.length).line;
@@ -222,8 +219,8 @@ function activate(context) {
             let newTerminal = vscode.window.terminals.find(terminal => terminal.name === "Python");
             if (newTerminal) {
                 newTerminal.show(true);
-                newTerminal.sendText(`cd "${dirPath}"`, true);
-                newTerminal.sendText(`python "${filename}"`, true);
+                // newTerminal.sendText(`cls; cd /d "${dirPath}"`, true);
+                newTerminal.sendText(`cd /d "${dirPath}" && python "${filename}"`, true);
             } else {
                 const terminalOptions = {
                     name: "Python",
@@ -243,7 +240,6 @@ function activate(context) {
     context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendCellAndMove', sendCellAndMove));
     context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendAllAbove', sendAllAbove));
     context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendSelected', sendSelected));
-    context.subscriptions.push(vscode.commands.registerCommand('pythonREPL.sendFileContents', sendFileContents));
 }
 exports.activate = activate;
 function deactivate() {
