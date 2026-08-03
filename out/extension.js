@@ -211,6 +211,8 @@ function activate(context) {
     }
     ;
     async function runPythonFile() {
+        const config = vscode.workspace.getConfiguration('pythonREPL');
+        const pythonCommand = config.get("pythonRunCommand", "");
         const editor = vscode.window.activeTextEditor;
         const filename = editor.document.fileName;
         const dirPath = path.dirname(editor.document.uri.fsPath);
@@ -220,7 +222,7 @@ function activate(context) {
             if (newTerminal) {
                 newTerminal.show(true);
                 // newTerminal.sendText(`cls; cd /d "${dirPath}"`, true);
-                newTerminal.sendText(`cd /d "${dirPath}" && python "${filename}"`, true);
+                newTerminal.sendText(`cd /d "${dirPath}" && "${pythonCommand}" "${filename}"`, true);
             } else {
                 const terminalOptions = {
                     name: "Python",
