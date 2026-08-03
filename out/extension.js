@@ -221,6 +221,7 @@ function activate(context) {
             let newTerminal = vscode.window.terminals.find(terminal => terminal.name === "Python");
             if (newTerminal) {
                 newTerminal.show(true);
+                // Linux does not need /d argument for cd
                 // newTerminal.sendText(`cls; cd /d "${dirPath}"`, true);
                 newTerminal.sendText(`cd /d "${dirPath}" && "${pythonCommand}" "${filename}"`, true);
             } else {
