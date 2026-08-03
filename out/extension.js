@@ -216,6 +216,7 @@ function activate(context) {
         const editor = vscode.window.activeTextEditor;
         const filename = editor.document.fileName;
         const dirPath = path.dirname(editor.document.uri.fsPath);
+        const command = `cd /d "${dirPath}" && "${pythonCommand}" "${filename}"`;
         if (editor) {
             await saveFileBeforeSend(editor);
             let newTerminal = vscode.window.terminals.find(terminal => terminal.name === "Python");
@@ -223,7 +224,7 @@ function activate(context) {
                 newTerminal.show(true);
                 // Linux does not need /d argument for cd
                 // newTerminal.sendText(`cls; cd /d "${dirPath}"`, true);
-                newTerminal.sendText(`cd /d "${dirPath}" && "${pythonCommand}" "${filename}"`, true);
+                newTerminal.sendText(command, true);
             } else {
                 const terminalOptions = {
                     name: "Python",
@@ -232,7 +233,7 @@ function activate(context) {
                 };
                 newTerminal = vscode.window.createTerminal(terminalOptions);    
                 newTerminal.show(true);
-                newTerminal.sendText(`python "${filename}"`, true);                
+                newTerminal.sendText(command, true);               
             }
         }
     }
