@@ -137,7 +137,8 @@ function activate(context) {
     ;
     async function sendCell() {
         const editor = vscode.window.activeTextEditor;
-        const filename = editor.document.fileName;
+        const fullfilename = editor.document.fileName;
+        const filename = path.basename(editor.document.fileName);
         if (editor) {
             await prepareForExecution(editor);
             let [sL, eL] = processRegEx(editor);
@@ -155,14 +156,18 @@ function activate(context) {
         const editor = vscode.window.activeTextEditor;
         if (editor) {
             await prepareForExecution(editor);
-            const selection = editor.selection;
+            let selection = editor.selection;
             const hasSelection = !selection.isEmpty;
-            const isMultiLine = selection.start.line !== selection.end.line;
+            // const isMultiLine = selection.start.line !== selection.end.line;
             if (hasSelection) {
+                const selectedText = editor.document.getText(selection);
+                const trimmedText = selectedText.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '');
+                const isMultiLine = trimmedText.includes('\n');
                 // execute the the selection lines rather than the selection itself
                 // this avoids indentation error
                 if (isMultiLine) {
-                    const filename = editor.document.fileName;
+                    const fullfilename = editor.document.fileName;
+                    const filename = path.basename(editor.document.fileName);
                     const sL = selection.start.line;
                     const eL = selection.end.line;
                     // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
@@ -170,8 +175,7 @@ function activate(context) {
                     const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
                     pythonTerminal.sendText(command, true);
                 } else {
-                    const selectedText = editor.document.getText(editor.selection);
-                    pythonTerminal.sendText(selectedText, true);                
+                    pythonTerminal.sendText(trimmedText, true);
                 }
             }
         }
@@ -179,7 +183,8 @@ function activate(context) {
     ;
     async function sendCellAndMove() {
         const editor = vscode.window.activeTextEditor;
-        const filename = editor.document.fileName;
+        const fullfilename = editor.document.fileName;
+        const filename = path.basename(editor.document.fileName);
         if (editor) {
             await prepareForExecution(editor);
             const docText = editor.document.getText();
@@ -201,7 +206,8 @@ function activate(context) {
     ;
     async function sendAllAbove() {
         const editor = vscode.window.activeTextEditor;
-        const filename = editor.document.fileName;
+        const fullfilename = editor.document.fileName;
+        const filename = path.basename(editor.document.fileName);
         if (editor) {
             await prepareForExecution(editor);
             const [sL, eL] = processRegEx(editor, true);
@@ -214,6 +220,7 @@ function activate(context) {
         const config = vscode.workspace.getConfiguration('pythonREPL');
         const pythonCommand = config.get("pythonRunCommand", "");
         const editor = vscode.window.activeTextEditor;
+        const fullfilename = editor.document.fileName;
         const filename = path.basename(editor.document.fileName);
         const dirPath = path.dirname(editor.document.uri.fsPath);
         const command = `cd "${dirPath}"; ${pythonCommand} ${filename}`;
@@ -236,7 +243,7 @@ function activate(context) {
                 };
                 newTerminal = vscode.window.createTerminal(terminalOptions);    
                 newTerminal.show(true);
-                newTerminal.sendText(command, true);               
+                newTerminal.sendText(command, true);                
             }
         }
     }
