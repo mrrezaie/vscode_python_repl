@@ -214,9 +214,12 @@ function activate(context) {
         const config = vscode.workspace.getConfiguration('pythonREPL');
         const pythonCommand = config.get("pythonRunCommand", "");
         const editor = vscode.window.activeTextEditor;
-        const filename = editor.document.fileName;
+        const filename = path.basename(editor.document.fileName);
         const dirPath = path.dirname(editor.document.uri.fsPath);
-        const command = `cd /d "${dirPath}" && "${pythonCommand}" "${filename}"`;
+        const command = `cd "${dirPath}"; ${pythonCommand} ${filename}`;
+        // const command = `cd "${dirPath}"; "${pythonCommand}" "${fullfilename}"`;
+        // const command = `cd /d "${dirPath}" && "${pythonCommand}" "${fullfilename}"`;        
+        // const command = `cd "${dirPath}"; "${pythonCommand}" "${fullfilename}"`;
         if (editor) {
             await saveFileBeforeSend(editor);
             let newTerminal = vscode.window.terminals.find(terminal => terminal.name === "Python");
