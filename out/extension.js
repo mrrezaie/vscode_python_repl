@@ -75,15 +75,16 @@ function processRegEx(editor, runAllAbove = false) {
     let selectEnd = editor.document.positionAt(selectEndOffset).line - lineAdjust;
     return [selectStart, selectEnd];
 }
-function getPythonTerminal() {
-    return vscode.window.terminals.find(
-        terminal => terminal.name === pythonTerminalName
-    );
-}
 async function createPythonTerminal() {
-    pythonTerminal = getPythonTerminal();
-    if (pythonTerminal) {
-        // terminal already exists
+    pythonTerminal = vscode.window.terminals.find(terminal => terminal.name === pythonTerminalName);
+    const activeTerminalName = vscode.window.activeTerminal?.name;
+
+    if (activeTerminalName === pythonTerminalName) {
+        // Do nothing; REPL terminal already exists 
+    } else if (activeTerminalName === 'Python') {
+        pythonTerminal = vscode.window.activeTerminal;
+    } else if (pythonTerminal) {
+        // REPL terminal already exists
         pythonTerminal.show(true);
     } else {
         // create python terminal if it doesn't exist
@@ -118,7 +119,13 @@ function removePythonTerminal() {
     pythonTerminal = null;
     currentFilename = "";
 }
-
+// function dedent(text) {
+    // const lines = text.replace(/^\n|\n$/g, '').split('\n');
+    // const indentation = Math.min(
+        // ...lines.filter(line => line.trim()).map(line => line.match(/^[ \t]*/)?.[0].length ?? 0)
+    // );
+    // return lines.map(line => line.slice(indentation)).join('\n');
+// }
 /**
  * @param {vscode.ExtensionContext} context
  */
@@ -161,8 +168,14 @@ function activate(context) {
             // const isMultiLine = selection.start.line !== selection.end.line;
             if (hasSelection) {
                 const selectedText = editor.document.getText(selection);
-                const trimmedText = selectedText.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '');
+                // remove leading/trailing newlines
+                // const trimmedText = selectedText.replace(/^(?:\r?\n)+|(?:\r?\n)+$/g, '');
+                const trimmedText = selectedText.trim();
+                // const trimmedText = dedent(selectedText);
+                // vscode.window.showInformationMessage(trimmedText);
                 const isMultiLine = trimmedText.includes('\n');
+                // remove leading tabs
+                // const unindentedText = trimmedText.replace(/^\t{1,10}/gm, '');
                 // execute the the selection lines rather than the selection itself
                 // this avoids indentation error
                 if (isMultiLine) {
