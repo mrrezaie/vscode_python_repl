@@ -151,8 +151,8 @@ function activate(context) {
             let [sL, eL] = processRegEx(editor);
             // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
             // const command = `exec(compile("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}", "exec"))`;
-            const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
-           
+            // const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
+            const command = `import ast, textwrap; source=textwrap.dedent("".join(open(r"${filename}").readlines()[${sL}:${eL+1}])); tree=ast.parse(source, r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
             // `from itertools import islice; exec("".join(islice(open(r"${filename}"), ${sL}, ${eL + 1})))`;
             // pythonTerminal.sendText(`open(r"${filename}").readlines()[${sL}:${eL+1}]`, true);
             pythonTerminal.sendText(command, true);
@@ -185,7 +185,8 @@ function activate(context) {
                     const eL = selection.end.line;
                     // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
                     // const command = `exec(compile("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}", "exec"))`;
-                    const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
+                    // const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
+                    const command = `import ast, textwrap; source=textwrap.dedent("".join(open(r"${filename}").readlines()[${sL}:${eL+1}])); tree=ast.parse(source, r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
                     pythonTerminal.sendText(command, true);
                 } else {
                     pythonTerminal.sendText(trimmedText, true);
@@ -204,8 +205,8 @@ function activate(context) {
             const [sL, eL] = processRegEx(editor);
             // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]))`;
             // const command = `exec(compile("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}", "exec"))`;
-            const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
-            
+            // const command = `import ast; tree=ast.parse("".join(open(r"${filename}").readlines()[${sL}:${eL+1}]), r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
+            const command = `import ast, textwrap; source=textwrap.dedent("".join(open(r"${filename}").readlines()[${sL}:${eL+1}])); tree=ast.parse(source, r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
             pythonTerminal.sendText(command, true);
             // move to next cell only if current cell is not the last cell
             let lineEnd = editor.document.positionAt(docText.length).line;
@@ -224,7 +225,8 @@ function activate(context) {
         if (editor) {
             await prepareForExecution(editor);
             const [sL, eL] = processRegEx(editor, true);
-            const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL}]))`;
+            // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL}]))`;
+            const command = `import ast, textwrap; source=textwrap.dedent("".join(open(r"${filename}").readlines()[${sL}:${eL}]))`;
             pythonTerminal.sendText(command, true);
         }
     }
