@@ -64,6 +64,11 @@
 						"command": "pythonREPL.sendCellAndMove",
 						"when": "editorLangId == python",
                         "group": "last@3"
+					},
+					{
+						"command": "pythonREPL.sendAllAbove",
+						"when": "editorLangId == python",
+                        "group": "last@3"
 					}
 			]
 		},
