@@ -226,7 +226,7 @@ function activate(context) {
             await prepareForExecution(editor);
             const [sL, eL] = processRegEx(editor, true);
             // const command = `exec("".join(open(r"${filename}").readlines()[${sL}:${eL}]))`;
-            const command = `import ast, textwrap; source=textwrap.dedent("".join(open(r"${filename}").readlines()[${sL}:${eL}]))`;
+            const command = `import ast, textwrap; source=textwrap.dedent("".join(open(r"${filename}").readlines()[${sL}:${eL}])); tree=ast.parse(source, r"${filename}"); ast.increment_lineno(tree, ${sL}); exec(compile(tree, r"${filename}", "exec"))`;
             pythonTerminal.sendText(command, true);
         }
     }
